@@ -123,6 +123,7 @@ This is the simplest automated deployment method. Cloudflare will automatically 
         * `SUPERGROUP_ID`: Your group ID (e.g., -100123...).
         * `TURNSTILE_SITE_KEY`: The Site Key of your Turnstile site.
         * `TURNSTILE_SECRET_KEY`: The Secret Key of your Turnstile site.
+        * `TELEGRAM_WEBHOOK_SECRET`: A long random string used to authenticate Telegram Webhook requests (letters, digits, underscores, and hyphens only).
 8.  **Final Step**: After configuration, go to the **Deployments** tab at the top, find the latest deployment record, and click **Retry deployment** on the right to apply variables.
 
 ### Method 2: Manual Deployment (Simple & Direct)
@@ -137,7 +138,7 @@ If you don't want to link GitHub, you can copy the code directly.
 6.  **Configure KV & Variables**:
     * Go to **Settings** -> **Variables**.
     * Add KV Binding: Variable name `TOPIC_MAP`, bind to a KV database.
-    * Add Environment Variables: `BOT_TOKEN`, `SUPERGROUP_ID`, `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY`.
+    * Add Environment Variables: `BOT_TOKEN`, `SUPERGROUP_ID`, `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` and `TELEGRAM_WEBHOOK_SECRET`.
     * Click **Save and Deploy**.
 
 ---
@@ -148,9 +149,9 @@ Regardless of the deployment method, you must manually tell Telegram your Worker
 
  **Set New Webhook**:
     ```
-    [https://api.telegram.org/bot](https://api.telegram.org/bot)<YOUR_TOKEN>/setWebhook?url=<YOUR_WORKER_URL>
+    [https://api.telegram.org/bot](https://api.telegram.org/bot)<YOUR_TOKEN>/setWebhook?url=<YOUR_WORKER_URL>&secret_token=<YOUR_WEBHOOK_SECRET>
     ```
-    *Replace `<YOUR_TOKEN>` with your bot token, and `<YOUR_WORKER_URL>` with your Worker's full domain or custom domain (e.g., `https://xxx.workers.dev`).*
+    *Replace `<YOUR_TOKEN>` with your bot token and `<YOUR_WORKER_URL>` with your Worker's full domain or custom domain (e.g., `https://xxx.workers.dev`). `<YOUR_WEBHOOK_SECRET>` must exactly match the `TELEGRAM_WEBHOOK_SECRET` environment variable.*
 
 If it returns `{"ok":true, "result":true, "description":"Webhook was set"}`, the deployment is successful!
 
@@ -169,7 +170,7 @@ A: Please ensure: 1. Group ID is correct (starts with -100); 2. Topics are enabl
 ## 🔒 Security Note
 
 > [!IMPORTANT]
-> Please keep your Bot API Token and Secret Token safe, as this information is critical to the security of your service.
+> Please keep your Bot API Token, Turnstile Secret Key, and Telegram Webhook Secret safe, as this information is critical to the security of your service.
 
 > [!WARNING]
 > Do not change the configured Secret Token arbitrarily! After changing it, all registered bots will fail to work because they cannot match the original token. If you need to change it, all bots must be re-registered.

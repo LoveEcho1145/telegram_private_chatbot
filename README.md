@@ -122,6 +122,7 @@ v6.0 版本采用 Cloudflare Turnstile 网页验证，专注于**更强的防机
         * `SUPERGROUP_ID`: 你的群组 ID (例如 -100123...)。
         * `TURNSTILE_SITE_KEY`: Turnstile 站点的 Site Key。
         * `TURNSTILE_SECRET_KEY`: Turnstile 站点的 Secret Key。
+        * `TELEGRAM_WEBHOOK_SECRET`: 用于校验 Telegram Webhook 请求的长随机字符串（仅使用字母、数字、下划线和连字符）。
 8.  **最后一步**：配置完成后，点击页面顶部的 **Deployments** 标签，找到最新的部署记录，点击右侧的 **Retry deployment** (重新部署)，让变量生效。
 
 ### 方法二：手动复制部署 (简单直接)
@@ -136,7 +137,7 @@ v6.0 版本采用 Cloudflare Turnstile 网页验证，专注于**更强的防机
 6.  **配置 KV 与变量**：
     * 去 **Settings** -> **Variables**。
     * 添加 KV 绑定：Variable name 填 `TOPIC_MAP`，并绑定一个 KV 数据库。
-    * 添加环境变量：`BOT_TOKEN`、`SUPERGROUP_ID`、`TURNSTILE_SITE_KEY` 和 `TURNSTILE_SECRET_KEY`。
+    * 添加环境变量：`BOT_TOKEN`、`SUPERGROUP_ID`、`TURNSTILE_SITE_KEY`、`TURNSTILE_SECRET_KEY` 和 `TELEGRAM_WEBHOOK_SECRET`。
     * 点击 **Save and Deploy**。
 
 ---
@@ -147,11 +148,11 @@ v6.0 版本采用 Cloudflare Turnstile 网页验证，专注于**更强的防机
 
  **设置新 Webhook**：
     ```
-   (https://api.telegram.org/bot)<YOUR_TOKEN>/setWebhook?url=<YOUR_WORKER_URL>
+   (https://api.telegram.org/bot)<YOUR_TOKEN>/setWebhook?url=<YOUR_WORKER_URL>&secret_token=<YOUR_WEBHOOK_SECRET>
     ```
-    *将 `<YOUR_TOKEN>` 替换为机器人 Token，`<YOUR_WORKER_URL>` 替换为 Worker 的完整域名或者你绑定的自定义的域名 (如 `https://xxx.workers.dev`)。*
+    *将 `<YOUR_TOKEN>` 替换为机器人 Token，`<YOUR_WORKER_URL>` 替换为 Worker 的完整域名或者你绑定的自定义的域名 (如 `https://xxx.workers.dev`)。`<YOUR_WEBHOOK_SECRET>` 必须与环境变量 `TELEGRAM_WEBHOOK_SECRET` 完全一致。*
     
- *举例：https://api.telegram.org/bot1234:HUSH2GW/setWebhook?url=https://1234.workers.dev* `<YOUR_TOKEN>前面的bot别删了`
+ *举例：https://api.telegram.org/bot1234:HUSH2GW/setWebhook?url=https://1234.workers.dev&secret_token=YOUR_WEBHOOK_SECRET* `<YOUR_TOKEN>前面的bot别删了`
 
 如果返回 `{"ok":true, "result":true, "description":"Webhook was set"}`，即表示部署成功！
 
@@ -179,7 +180,7 @@ A: 如果你设置了自定义域名不成功，Webhook 改回 workers.dev 域�
 ## 🔒 安全说明
 
 > [!IMPORTANT]
-> 请妥善保管您的 Bot API Token ，不要泄露，这些信息关系到您服务的安全性。
+> 请妥善保管您的 Bot API Token、Turnstile Secret Key 和 Telegram Webhook Secret，不要泄露，这些信息关系到您服务的安全性。
 
 ---
 

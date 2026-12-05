@@ -37,3 +37,4 @@ TURNSTILE_SITE_KEY = "0x4AAAAAAFNLpM3MQcv_nRH1"
 # 注意：以下敏感变量不应写入本文件，请在 Cloudflare 后台配置：
 #   BOT_TOKEN             - Telegram 机器人 Token
 #   TURNSTILE_SECRET_KEY  - Cloudflare Turnstile 站点 Secret Key（人机验证）
+#   TELEGRAM_WEBHOOK_SECRET - Telegram Webhook 密钥（需与 setWebhook 的 secret_token 一致）
