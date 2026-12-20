@@ -23,7 +23,7 @@ const CONFIG = {
     CLEANUP_TIME_BUDGET_MS: 20000,      // /cleanup 单次运行时间预算（超出则断点续扫）
     CLEANUP_PROBE_DELAY_MS: 1100,       // /cleanup 探测节流间隔（避免 Telegram 群消息限流 429）
     VERIFY_DONE_DELETE_DELAY_MS: 8000,  // 验证通过提示消息的延迟删除时间
-    DELIVERED_HINT_DELETE_MS: 6000,     // 用户"已送达"提示的自动消失时间
+    DELIVERED_HINT_DELETE_MS: 6000,     // "已送达"提示的自动消失时间
     JUST_VERIFIED_TTL_SECONDS: 300,     // "刚通过验证"宽限期（规避 KV 边缘缓存延迟）
     THREAD_HEALTH_TTL_MS: 60000
 };
@@ -739,18 +739,18 @@ async function forwardToTopic(msg, userId, key, env, ctx, origin, quiet = false)
     }
 }
 
-// 给用户发送临时"已送达"提示，稍后自动删除
-async function sendDeliveredHint(userId, env, ctx) {
-    const res = await tgCall(env, "sendMessage", { chat_id: userId, text: "✅ 已送达" });
+// 发送临时"已送达"提示，稍后自动删除（传 threadId 时发送到对应话题）
+async function sendDeliveredHint(chatId, env, ctx, threadId) {
+    const res = await tgCall(env, "sendMessage", withMessageThreadId({ chat_id: chatId, text: "✅ 已送达" }, threadId));
     if (!res.ok) {
-        Logger.warn('delivered_hint_send_failed', { userId, description: res.description });
+        Logger.warn('delivered_hint_send_failed', { chatId, threadId, description: res.description });
     }
     const msgId = res.result?.message_id;
     if (msgId && ctx && ctx.waitUntil) {
         ctx.waitUntil((async () => {
             try {
                 await new Promise(r => setTimeout(r, CONFIG.DELIVERED_HINT_DELETE_MS));
-                await tgCall(env, "deleteMessage", { chat_id: userId, message_id: msgId });
+                await tgCall(env, "deleteMessage", { chat_id: chatId, message_id: msgId });
             } catch (e) {
                 // 删除失败不影响主流程
             }
@@ -925,10 +925,15 @@ async function handleAdminReply(msg, env, ctx) {
 
   // 转发管理员消息给用户
   if (msg.media_group_id) {
-    await handleMediaGroup(msg, env, ctx, { direction: "t2p", targetChat: userId, threadId: undefined });
+    await handleMediaGroup(msg, env, ctx, { direction: "t2p", targetChat: userId, threadId: undefined, hintThreadId: threadId });
     return;
   }
-  await tgCall(env, "copyMessage", { chat_id: userId, from_chat_id: env.SUPERGROUP_ID, message_id: msg.message_id });
+  const res = await tgCall(env, "copyMessage", { chat_id: userId, from_chat_id: env.SUPERGROUP_ID, message_id: msg.message_id });
+  if (res.ok) {
+      await sendDeliveredHint(env.SUPERGROUP_ID, env, ctx, threadId);
+  } else {
+      Logger.warn('admin_reply_send_failed', { userId, threadId, description: res.description });
+  }
 }
 
 // ---------------- 验证模块 (Cloudflare Turnstile 网页验证) ----------------
@@ -1705,24 +1710,28 @@ async function tgCall(env, method, body, timeout = CONFIG.API_TIMEOUT_MS) {
   }
 }
 
-async function handleMediaGroup(msg, env, ctx, { direction, targetChat, threadId }) {
+async function handleMediaGroup(msg, env, ctx, { direction, targetChat, threadId, hintThreadId }) {
     const groupId = msg.media_group_id;
     const key = `mg:${direction}:${groupId}`;
     const item = extractMedia(msg);
     if (!item) {
-        await tgCall(env, "copyMessage", withMessageThreadId({
+        const res = await tgCall(env, "copyMessage", withMessageThreadId({
             chat_id: targetChat,
             from_chat_id: msg.chat.id,
             message_id: msg.message_id
         }, threadId));
+        if (res.ok && hintThreadId !== undefined) {
+            await sendDeliveredHint(env.SUPERGROUP_ID, env, ctx, hintThreadId);
+        }
         return;
     }
     let rec = await safeGetJSON(env, key, null);
-    if (!rec) rec = { direction, targetChat, threadId: (threadId === null ? undefined : threadId), items: [], last_ts: Date.now() };
+    if (!rec) rec = { direction, targetChat, threadId: (threadId === null ? undefined : threadId), hintThreadId, items: [], last_ts: Date.now() };
+    if (hintThreadId !== undefined) rec.hintThreadId = hintThreadId;
     rec.items.push({ ...item, msg_id: msg.message_id });
     rec.last_ts = Date.now();
     await env.TOPIC_MAP.put(key, JSON.stringify(rec), { expirationTtl: CONFIG.MEDIA_GROUP_EXPIRE_SECONDS });
-    ctx.waitUntil(delaySend(env, key, rec.last_ts));
+    ctx.waitUntil(delaySend(env, key, rec.last_ts, ctx));
 }
 
 // 【修复 #15, #19】改进的媒体提取（支持更多类型，不修改原数组）
@@ -1778,7 +1787,7 @@ function extractMedia(msg) {
 }
 
 // 【修复 #12, #28】改进媒体组延迟发送
-async function delaySend(env, key, ts) {
+async function delaySend(env, key, ts, ctx) {
     await new Promise(r => setTimeout(r, CONFIG.MEDIA_GROUP_DELAY_MS));
 
     const rec = await safeGetJSON(env, key, null);
@@ -1823,6 +1832,9 @@ async function delaySend(env, key, ts) {
                         mediaCount: media.length,
                         targetChat: rec.targetChat
                     });
+                    if (rec.hintThreadId !== undefined) {
+                        await sendDeliveredHint(env.SUPERGROUP_ID, env, ctx, rec.hintThreadId);
+                    }
                 }
             } catch (e) {
                 Logger.error('media_group_send_exception', e, { key });

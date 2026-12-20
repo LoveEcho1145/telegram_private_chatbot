@@ -23,7 +23,7 @@ Deploy a free, enterprise-grade customer service system utilizing Cloudflare's p
 
 ### Previous Changes (v6.1 / v6.0):
 - **Auto-cleaned Verification Message**: After Turnstile verification passes, the verification message is edited to "✅ Verified" and deleted automatically after a few seconds.
-- **Delivery Receipt**: After a user's message is delivered to the admin topic, the bot replies with a "✅ Delivered" hint that disappears automatically.
+- **Delivery Receipt**: After a message is delivered, the bot replies with a "✅ Delivered" hint that disappears automatically (both user private chat and admin topic are supported).
 - **New Verification Method**: **Cloudflare Turnstile** verification completed inside a Telegram Mini App with one click.
 
 ### Previous Changes (v6.0):
